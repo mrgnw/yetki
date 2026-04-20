@@ -1,9 +1,15 @@
 export { resolveAccess, computeAccess } from "./resolver.js";
-export { buildDescriptor, YETKI_VERSION } from "./descriptor.js";
+export {
+	buildDescriptor,
+	YETKI_VERSION,
+	DEFAULT_PREFIX,
+	DEFAULT_USERS_TABLE,
+	DEFAULT_USERS_ID_COLUMN,
+	DEFAULT_USERS_DISPLAY_COLUMN,
+} from "./descriptor.js";
 export type {
 	AccessGrant,
 	ResolvedAccess,
-	User,
 	UserPurchase,
 	UserRole,
 	UserSubscription,
@@ -11,6 +17,7 @@ export type {
 	YetkiPolicy,
 } from "./types.js";
 export type {
+	DescriptorOptions,
 	ModuleAction,
 	ModuleDescriptor,
 	ModuleInput,

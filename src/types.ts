@@ -1,9 +1,3 @@
-export interface User {
-	id: string;
-	email: string;
-	created_at: number;
-}
-
 export interface UserRole {
 	user_id: string;
 	role: string;
@@ -54,7 +48,6 @@ export interface YetkiPolicy {
 
 export interface YetkiAdapter {
 	init(): Promise<void>;
-	getUser(userId: string): Promise<User | null>;
 	getRoles(userId: string): Promise<UserRole[]>;
 	getActiveSubscription(userId: string): Promise<UserSubscription | null>;
 	getActiveGrants(userId: string): Promise<AccessGrant[]>;

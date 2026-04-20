@@ -1,6 +1,6 @@
 {
 	"name": "@mrgnw/yetki",
-	"version": "0.0.1",
+	"version": "0.0.2",
 	"description": "Entitlements and access grants for apps on Cloudflare D1. Companion to d1dash. Proof of concept.",
 	"license": "MIT",
 	"type": "module",

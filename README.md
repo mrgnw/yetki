@@ -11,10 +11,27 @@ Entitlements, roles, and access grants for apps on Cloudflare D1. Companion to [
 
 ## What you get
 
-- A small, opinionated schema: `users`, `user_roles`, `user_subscriptions`, `user_purchases`, `user_access_grants`.
+- A small, opinionated schema prefixed by default: `yetki_roles`, `yetki_subscriptions`, `yetki_purchases`, `yetki_grants`.
 - A resolver: `resolveAccess(adapter, userId) → { flags, limits, roles, plan, reasons }`.
 - Self-registration with d1dash: `init()` also inserts a row into `_d1dash_modules` so d1dash detects yetki and exposes manual-override actions (mark internal, grant +1 language, grant all-access, etc.) without any extra config.
-- A table prefix option so the schema doesn't collide with app tables (default: no prefix).
+- An override-able prefix (default `yetki_`) for collision safety, à la [anahtar](https://github.com/mrgnw/anahtar).
+
+## Modularity: yetki does not own identity
+
+yetki does **not** create a `users` table. It stores `user_id` as a plain string, with no foreign-key constraint to any identity store. Your app (or your auth library, e.g. [anahtar](https://github.com/mrgnw/anahtar)) owns the `users` / `auth_users` table.
+
+Tell yetki where those users live so the d1dash admin UI can search them:
+
+```ts
+d1Adapter(db, {
+	tablePrefix: "yetki_",              // default
+	usersTable: "auth_users",           // default — anahtar-friendly
+	usersIdColumn: "id",                // default
+	usersDisplayColumn: "email",        // default
+});
+```
+
+This only affects the descriptor that d1dash reads. yetki itself never reads or writes the users table.
 
 ## Install
 
@@ -60,17 +77,16 @@ if (access.limits.target_languages_max > 1) {
 }
 ```
 
-## Schema
+## Schema (with default prefix `yetki_`)
 
 ```sql
-users (id TEXT PK, email TEXT UNIQUE, created_at INTEGER)
-user_roles (user_id TEXT, role TEXT, assigned_at INTEGER, PRIMARY KEY (user_id, role))
-user_subscriptions (id TEXT PK, user_id TEXT, plan TEXT, status TEXT, started_at INTEGER, ends_at INTEGER NULL)
-user_purchases (id TEXT PK, user_id TEXT, sku TEXT, paid_amount INTEGER, currency TEXT, purchased_at INTEGER)
-user_access_grants (id TEXT PK, user_id TEXT, type TEXT, granted_by TEXT, reason TEXT NULL, expires_at INTEGER NULL, revoked_at INTEGER NULL, created_at INTEGER)
+yetki_roles (user_id TEXT, role TEXT, assigned_at INTEGER, PRIMARY KEY (user_id, role))
+yetki_subscriptions (id TEXT PK, user_id TEXT, plan TEXT, status TEXT, started_at INTEGER, ends_at INTEGER NULL)
+yetki_purchases (id TEXT PK, user_id TEXT, sku TEXT, paid_amount INTEGER, currency TEXT, purchased_at INTEGER)
+yetki_grants (id TEXT PK, user_id TEXT, type TEXT, granted_by TEXT, reason TEXT NULL, expires_at INTEGER NULL, revoked_at INTEGER NULL, created_at INTEGER)
 ```
 
-`init()` is idempotent — `CREATE TABLE IF NOT EXISTS`. Adopting yetki in an existing database is safe.
+`init()` is idempotent — `CREATE TABLE IF NOT EXISTS`. Adopting yetki in an existing database is safe. `user_id` is a plain TEXT column; no foreign keys — your identity store lives outside yetki.
 
 ## Resolved access shape
 
@@ -109,7 +125,7 @@ Add your own — the resolver passes them through as `flags[<type>] = true` so y
 
 When `init()` runs, yetki inserts a descriptor into `_d1dash_modules` in the target DB. d1dash reads it and surfaces:
 
-- **Inline actions** on the `users` table: *Mark internal*, *Grant all-access*, *+1 language forever*.
+- **Inline actions** on your users table (`auth_users` by default): *Mark internal*, *Grant all-access*, *+1 language forever*.
 - **Admin route** at `/[db]/admin`: per-user view showing active grants + action cards.
 
 Every action writes an audit row to `_d1dash_audit` tagged with the operator's Cloudflare Access email.

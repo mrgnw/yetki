@@ -1,7 +1,13 @@
-import { buildDescriptor, YETKI_VERSION } from "../descriptor.js";
+import {
+	buildDescriptor,
+	DEFAULT_PREFIX,
+	DEFAULT_USERS_DISPLAY_COLUMN,
+	DEFAULT_USERS_ID_COLUMN,
+	DEFAULT_USERS_TABLE,
+	YETKI_VERSION,
+} from "../descriptor.js";
 import type {
 	AccessGrant,
-	User,
 	UserRole,
 	UserSubscription,
 	YetkiAdapter,
@@ -20,34 +26,32 @@ interface D1PreparedStatement {
 }
 
 export interface D1AdapterOptions {
+	/** Prefix for yetki's tables. Default: `yetki_`. */
 	tablePrefix?: string;
+	/** Table that holds your app's users. Only used to populate the d1dash descriptor's entity pointer. Default: `auth_users`. */
+	usersTable?: string;
+	usersIdColumn?: string;
+	usersDisplayColumn?: string;
 }
 
 export function d1Adapter(db: D1Database, options: D1AdapterOptions = {}): YetkiAdapter {
-	const p = options.tablePrefix ?? "";
+	const prefix = options.tablePrefix ?? DEFAULT_PREFIX;
+	const usersTable = options.usersTable ?? DEFAULT_USERS_TABLE;
+	const usersIdColumn = options.usersIdColumn ?? DEFAULT_USERS_ID_COLUMN;
+	const usersDisplayColumn = options.usersDisplayColumn ?? DEFAULT_USERS_DISPLAY_COLUMN;
 	const t = {
-		users: `${p}users`,
-		roles: `${p}user_roles`,
-		subs: `${p}user_subscriptions`,
-		purchases: `${p}user_purchases`,
-		grants: `${p}user_access_grants`,
+		roles: `${prefix}roles`,
+		subs: `${prefix}subscriptions`,
+		purchases: `${prefix}purchases`,
+		grants: `${prefix}grants`,
 	};
 
 	return {
 		async init() {
 			await db
 				.prepare(
-					`CREATE TABLE IF NOT EXISTS ${t.users} (
-						id TEXT PRIMARY KEY,
-						email TEXT UNIQUE NOT NULL,
-						created_at INTEGER NOT NULL DEFAULT (unixepoch())
-					)`,
-				)
-				.run();
-			await db
-				.prepare(
 					`CREATE TABLE IF NOT EXISTS ${t.roles} (
-						user_id TEXT NOT NULL REFERENCES ${t.users}(id),
+						user_id TEXT NOT NULL,
 						role TEXT NOT NULL,
 						assigned_at INTEGER NOT NULL DEFAULT (unixepoch()),
 						PRIMARY KEY (user_id, role)
@@ -58,7 +62,7 @@ export function d1Adapter(db: D1Database, options: D1AdapterOptions = {}): Yetki
 				.prepare(
 					`CREATE TABLE IF NOT EXISTS ${t.subs} (
 						id TEXT PRIMARY KEY,
-						user_id TEXT NOT NULL REFERENCES ${t.users}(id),
+						user_id TEXT NOT NULL,
 						plan TEXT NOT NULL,
 						status TEXT NOT NULL,
 						started_at INTEGER NOT NULL DEFAULT (unixepoch()),
@@ -68,14 +72,14 @@ export function d1Adapter(db: D1Database, options: D1AdapterOptions = {}): Yetki
 				.run();
 			await db
 				.prepare(
-					`CREATE INDEX IF NOT EXISTS idx_${p}subs_user_status ON ${t.subs}(user_id, status)`,
+					`CREATE INDEX IF NOT EXISTS idx_${prefix}subs_user_status ON ${t.subs}(user_id, status)`,
 				)
 				.run();
 			await db
 				.prepare(
 					`CREATE TABLE IF NOT EXISTS ${t.purchases} (
 						id TEXT PRIMARY KEY,
-						user_id TEXT NOT NULL REFERENCES ${t.users}(id),
+						user_id TEXT NOT NULL,
 						sku TEXT NOT NULL,
 						paid_amount INTEGER NOT NULL,
 						currency TEXT NOT NULL,
@@ -87,7 +91,7 @@ export function d1Adapter(db: D1Database, options: D1AdapterOptions = {}): Yetki
 				.prepare(
 					`CREATE TABLE IF NOT EXISTS ${t.grants} (
 						id TEXT PRIMARY KEY,
-						user_id TEXT NOT NULL REFERENCES ${t.users}(id),
+						user_id TEXT NOT NULL,
 						type TEXT NOT NULL,
 						granted_by TEXT NOT NULL,
 						reason TEXT,
@@ -99,7 +103,7 @@ export function d1Adapter(db: D1Database, options: D1AdapterOptions = {}): Yetki
 				.run();
 			await db
 				.prepare(
-					`CREATE INDEX IF NOT EXISTS idx_${p}grants_user_type ON ${t.grants}(user_id, type, revoked_at)`,
+					`CREATE INDEX IF NOT EXISTS idx_${prefix}grants_user_type ON ${t.grants}(user_id, type, revoked_at)`,
 				)
 				.run();
 
@@ -115,7 +119,12 @@ export function d1Adapter(db: D1Database, options: D1AdapterOptions = {}): Yetki
 				)
 				.run();
 
-			const descriptor = buildDescriptor(p);
+			const descriptor = buildDescriptor({
+				prefix,
+				usersTable,
+				usersIdColumn,
+				usersDisplayColumn,
+			});
 			await db
 				.prepare(
 					`INSERT INTO _d1dash_modules (name, version, prefix, descriptor_json, installed_at)
@@ -126,15 +135,8 @@ export function d1Adapter(db: D1Database, options: D1AdapterOptions = {}): Yetki
 						descriptor_json = excluded.descriptor_json,
 						installed_at = excluded.installed_at`,
 				)
-				.bind("yetki", YETKI_VERSION, p, JSON.stringify(descriptor))
+				.bind("yetki", YETKI_VERSION, prefix, JSON.stringify(descriptor))
 				.run();
-		},
-
-		async getUser(userId) {
-			return db
-				.prepare(`SELECT id, email, created_at FROM ${t.users} WHERE id = ?`)
-				.bind(userId)
-				.first<User>();
 		},
 
 		async getRoles(userId) {
