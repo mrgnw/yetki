@@ -13,15 +13,6 @@ export interface UserSubscription {
 	ends_at: number | null;
 }
 
-export interface UserPurchase {
-	id: string;
-	user_id: string;
-	sku: string;
-	paid_amount: number;
-	currency: string;
-	purchased_at: number;
-}
-
 export interface AccessGrant {
 	id: string;
 	user_id: string;

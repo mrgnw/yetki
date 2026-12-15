@@ -1,22 +1,17 @@
 {
 	"name": "@mrgnw/yetki",
 	"version": "0.0.2",
-	"description": "Entitlements and access grants for apps on Cloudflare D1. Companion to d1dash. Proof of concept.",
+	"description": "Product entitlements and access grants with a D1-compatible adapter and local SQLite fixtures.",
 	"license": "MIT",
 	"type": "module",
 	"repository": {
 		"type": "git",
 		"url": "https://github.com/mrgnw/yetki.git"
 	},
-	"publishConfig": {
-		"registry": "https://registry.npmjs.org/",
-		"access": "public"
-	},
 	"scripts": {
 		"build": "tsc",
 		"check": "tsc --noEmit",
-		"test": "bun test",
-		"prepublishOnly": "pnpm build"
+		"test": "bun test"
 	},
 	"main": "./dist/index.js",
 	"types": "./dist/index.d.ts",
@@ -28,10 +23,6 @@
 		"./d1": {
 			"types": "./dist/db/d1.d.ts",
 			"default": "./dist/db/d1.js"
-		},
-		"./descriptor": {
-			"types": "./dist/descriptor.d.ts",
-			"default": "./dist/descriptor.js"
 		}
 	},
 	"files": [
@@ -39,7 +30,7 @@
 		"!dist/**/*.test.*"
 	],
 	"devDependencies": {
-		"@types/bun": "^1.1.0",
 		"typescript": "^5.7.0"
-	}
+	},
+	"private": true
 }
