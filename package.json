@@ -30,7 +30,6 @@
 		"!dist/**/*.test.*"
 	],
 	"devDependencies": {
-		"@types/bun": "^1.1.0",
 		"typescript": "^5.7.0"
 	},
 	"private": true
