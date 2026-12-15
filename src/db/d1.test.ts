@@ -11,101 +11,34 @@ function setup(options: D1AdapterOptions = {}) {
 }
 
 describe("d1Adapter.init()", () => {
-	it("defaults to the 'yetki_' prefix and creates only yetki-owned tables (no users table)", async () => {
+	it("creates the three entitlement tables and can run twice", async () => {
 		const { sqlite, adapter } = setup();
+		await adapter.init();
 		await adapter.init();
 
 		const rows = sqlite
-			.query("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")
+			.query("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
 			.all() as { name: string }[];
-		const names = rows.map((r) => r.name);
-
-		expect(names).toContain("yetki_roles");
-		expect(names).toContain("yetki_subscriptions");
-		expect(names).toContain("yetki_purchases");
-		expect(names).toContain("yetki_grants");
-		expect(names).toContain("_d1dash_modules");
-		expect(names).not.toContain("users");
-		expect(names).not.toContain("auth_users");
+		expect(rows.map((row) => row.name)).toEqual([
+			"yetki_grants",
+			"yetki_roles",
+			"yetki_subscriptions",
+		]);
 	});
 
-	it("registers yetki in _d1dash_modules with the default users-table pointer", async () => {
-		const { sqlite, adapter } = setup();
-		await adapter.init();
-
-		const mod = sqlite
-			.query("SELECT * FROM _d1dash_modules WHERE name = 'yetki'")
-			.get() as {
-			name: string;
-			version: string;
-			prefix: string;
-			descriptor_json: string;
-		} | null;
-
-		expect(mod).not.toBeNull();
-		expect(mod?.name).toBe("yetki");
-		expect(mod?.prefix).toBe("yetki_");
-
-		const descriptor = JSON.parse(mod!.descriptor_json);
-		expect(descriptor.entity.table).toBe("auth_users");
-		expect(descriptor.entity.id_column).toBe("id");
-		expect(descriptor.actions.some((a: { id: string }) => a.id === "mark_internal")).toBe(true);
-	});
-
-	it("is idempotent — init twice does not error and upserts descriptor", async () => {
-		const { sqlite, adapter } = setup();
-		await adapter.init();
-		await adapter.init();
-
-		const count = sqlite
-			.query("SELECT COUNT(*) AS c FROM _d1dash_modules WHERE name='yetki'")
-			.get() as { c: number };
-		expect(count.c).toBe(1);
-	});
-
-	it("honors a custom tablePrefix in both table creation and the descriptor", async () => {
+	it("honors a custom tablePrefix for schema creation and reads", async () => {
 		const { sqlite, adapter } = setup({ tablePrefix: "app_" });
 		await adapter.init();
+		sqlite.run("INSERT INTO app_roles (user_id, role) VALUES (?, ?)", ["u1", "editor"]);
 
 		const rows = sqlite
-			.query("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")
+			.query("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
 			.all() as { name: string }[];
-		const names = rows.map((r) => r.name);
-		expect(names).toContain("app_grants");
-		expect(names).not.toContain("yetki_grants");
-
-		const mod = sqlite
-			.query("SELECT prefix, descriptor_json FROM _d1dash_modules WHERE name='yetki'")
-			.get() as { prefix: string; descriptor_json: string };
-		expect(mod.prefix).toBe("app_");
-		const descriptor = JSON.parse(mod.descriptor_json);
-		expect(descriptor.prefix).toBe("app_");
-	});
-
-	it("honors custom users-table pointer config in the descriptor", async () => {
-		const { sqlite, adapter } = setup({
-			usersTable: "accounts",
-			usersIdColumn: "account_id",
-			usersDisplayColumn: "name",
-		});
-		await adapter.init();
-
-		const mod = sqlite
-			.query("SELECT descriptor_json FROM _d1dash_modules WHERE name='yetki'")
-			.get() as { descriptor_json: string };
-		const descriptor = JSON.parse(mod.descriptor_json);
-
-		expect(descriptor.entity.table).toBe("accounts");
-		expect(descriptor.entity.id_column).toBe("account_id");
-		expect(descriptor.entity.display_column).toBe("name");
-
-		const markInternal = descriptor.actions.find(
-			(a: { id: string }) => a.id === "mark_internal",
-		);
-		expect(markInternal.target_table).toBe("accounts");
-		expect(markInternal.inputs[0].from_row).toBe("account_id");
+		expect(rows.map((row) => row.name)).toEqual(["app_grants", "app_roles", "app_subscriptions"]);
+		expect((await adapter.getRoles("u1")).map((role) => role.role)).toEqual(["editor"]);
 	});
 });
+
 
 describe("d1Adapter.getActiveGrants()", () => {
 	function insertGrant(
@@ -126,7 +59,7 @@ describe("d1Adapter.getActiveGrants()", () => {
 				g.id,
 				g.user_id,
 				g.type,
-				"admin@test",
+				"fixture-admin",
 				null,
 				g.expires_at ?? null,
 				g.revoked_at ?? null,

@@ -1,11 +1,3 @@
-import {
-	buildDescriptor,
-	DEFAULT_PREFIX,
-	DEFAULT_USERS_DISPLAY_COLUMN,
-	DEFAULT_USERS_ID_COLUMN,
-	DEFAULT_USERS_TABLE,
-	YETKI_VERSION,
-} from "../descriptor.js";
 import type {
 	AccessGrant,
 	UserRole,
@@ -28,21 +20,13 @@ interface D1PreparedStatement {
 export interface D1AdapterOptions {
 	/** Prefix for yetki's tables. Default: `yetki_`. */
 	tablePrefix?: string;
-	/** Table that holds your app's users. Only used to populate the d1dash descriptor's entity pointer. Default: `auth_users`. */
-	usersTable?: string;
-	usersIdColumn?: string;
-	usersDisplayColumn?: string;
 }
 
 export function d1Adapter(db: D1Database, options: D1AdapterOptions = {}): YetkiAdapter {
-	const prefix = options.tablePrefix ?? DEFAULT_PREFIX;
-	const usersTable = options.usersTable ?? DEFAULT_USERS_TABLE;
-	const usersIdColumn = options.usersIdColumn ?? DEFAULT_USERS_ID_COLUMN;
-	const usersDisplayColumn = options.usersDisplayColumn ?? DEFAULT_USERS_DISPLAY_COLUMN;
+	const prefix = options.tablePrefix ?? "yetki_";
 	const t = {
 		roles: `${prefix}roles`,
 		subs: `${prefix}subscriptions`,
-		purchases: `${prefix}purchases`,
 		grants: `${prefix}grants`,
 	};
 
@@ -77,18 +61,6 @@ export function d1Adapter(db: D1Database, options: D1AdapterOptions = {}): Yetki
 				.run();
 			await db
 				.prepare(
-					`CREATE TABLE IF NOT EXISTS ${t.purchases} (
-						id TEXT PRIMARY KEY,
-						user_id TEXT NOT NULL,
-						sku TEXT NOT NULL,
-						paid_amount INTEGER NOT NULL,
-						currency TEXT NOT NULL,
-						purchased_at INTEGER NOT NULL DEFAULT (unixepoch())
-					)`,
-				)
-				.run();
-			await db
-				.prepare(
 					`CREATE TABLE IF NOT EXISTS ${t.grants} (
 						id TEXT PRIMARY KEY,
 						user_id TEXT NOT NULL,
@@ -105,37 +77,6 @@ export function d1Adapter(db: D1Database, options: D1AdapterOptions = {}): Yetki
 				.prepare(
 					`CREATE INDEX IF NOT EXISTS idx_${prefix}grants_user_type ON ${t.grants}(user_id, type, revoked_at)`,
 				)
-				.run();
-
-			await db
-				.prepare(
-					`CREATE TABLE IF NOT EXISTS _d1dash_modules (
-						name TEXT PRIMARY KEY,
-						version TEXT NOT NULL,
-						prefix TEXT NOT NULL DEFAULT '',
-						descriptor_json TEXT NOT NULL,
-						installed_at INTEGER DEFAULT (unixepoch())
-					)`,
-				)
-				.run();
-
-			const descriptor = buildDescriptor({
-				prefix,
-				usersTable,
-				usersIdColumn,
-				usersDisplayColumn,
-			});
-			await db
-				.prepare(
-					`INSERT INTO _d1dash_modules (name, version, prefix, descriptor_json, installed_at)
-					VALUES (?, ?, ?, ?, unixepoch())
-					ON CONFLICT(name) DO UPDATE SET
-						version = excluded.version,
-						prefix = excluded.prefix,
-						descriptor_json = excluded.descriptor_json,
-						installed_at = excluded.installed_at`,
-				)
-				.bind("yetki", YETKI_VERSION, prefix, JSON.stringify(descriptor))
 				.run();
 		},
 

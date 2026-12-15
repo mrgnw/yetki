@@ -7,7 +7,7 @@ function grant(overrides: Partial<AccessGrant> = {}): AccessGrant {
 		id: overrides.id ?? "g1",
 		user_id: "u1",
 		type: overrides.type ?? "internal",
-		granted_by: "admin@example.com",
+		granted_by: "fixture-admin",
 		reason: null,
 		expires_at: null,
 		revoked_at: null,
